@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>PDF 转 TEI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 2rem; max-width: 960px; }
+        form { margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+        textarea { width: 100%; min-height: 360px; font-family: "Fira Code", monospace; font-size: 0.9rem; }
+        .status { margin-top: 0.5rem; min-height: 1.5rem; color: #555; }
+        button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; }
+        .label { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>PDF 论文转 TEI</h1>
+    <p>上传 PDF，后端将通过已部署的 GROBID 服务转换为 TEI。</p>
+    <form id="upload-form">
+        <label class="label">
+            选择 PDF：
+            <input type="file" id="pdf-file" accept="application/pdf" required />
+        </label>
+        <button type="submit">开始转换</button>
+    </form>
+    <div class="status" id="status"></div>
+    <textarea id="tei-output" placeholder="TEI 结果将显示在这里" readonly></textarea>
+    <textarea id="json-output" placeholder="JSON 结构化结果将显示在这里" readonly></textarea>
+
+    <script>
+        const form = document.getElementById('upload-form');
+        const statusEl = document.getElementById('status');
+        const output = document.getElementById('tei-output');
+        const outputJson = document.getElementById('json-output');
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const fileInput = document.getElementById('pdf-file');
+            if (!fileInput.files.length) {
+                statusEl.textContent = '请选择一个 PDF 文件。';
+                return;
+            }
+
+            statusEl.textContent = '上传并转换中，请稍候…';
+            output.value = '';
+            outputJson.value = '';
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/api/convert', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || '未知错误');
+                }
+
+                statusEl.textContent = `转换完成：${data.filename}`;
+                output.value = data.tei;
+                outputJson.value = data.tei_json
+                    ? JSON.stringify(data.tei_json, null, 2)
+                    : '无法解析为 JSON（已记录后台日志）';
+            } catch (error) {
+                statusEl.textContent = `转换失败：${error.message}`;
+            }
+        });
+    </script>
+</body>
+</html>
+
